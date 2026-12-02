@@ -1,0 +1,424 @@
+<!doctype html>
+<!--
+  Rhino Viewer architecture diagram (source for docs/images/architecture-*.png).
+
+  Render both PNGs from the repository root, after `npm ci`:
+
+    node docs/diagrams/render.mjs
+
+  Open this file in a browser to preview it; add ?theme=dark for the dark version.
+  Fonts are DM Sans and Manrope from node_modules/@fontsource (SIL OFL 1.1).
+  Icons are Lucide (https://lucide.dev, ISC license), inlined as SVG.
+-->
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rhino Viewer architecture</title>
+    <style>
+      @font-face {
+        font-family: 'DM Sans';
+        font-weight: 400;
+        src: url('../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2');
+      }
+      @font-face {
+        font-family: 'DM Sans';
+        font-weight: 500;
+        src: url('../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-500-normal.woff2');
+      }
+      @font-face {
+        font-family: 'DM Sans';
+        font-weight: 600;
+        src: url('../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff2');
+      }
+      @font-face {
+        font-family: Manrope;
+        font-weight: 700;
+        src: url('../../node_modules/@fontsource/manrope/files/manrope-latin-700-normal.woff2');
+      }
+
+      /* One accent (the app's green) plus neutrals. */
+      :root {
+        --bg: #f7f8f5;
+        --panel-browser: #edf2ec;
+        --panel-server: #f0f0ea;
+        --panel-border: #e1e6dd;
+        --card: #ffffff;
+        --card-border: #e5e8e0;
+        --shadow: 0 1px 2px rgba(37, 58, 48, 0.06), 0 10px 24px -14px rgba(37, 58, 48, 0.28);
+        --chip: #e2ece5;
+        --accent: #345b48;
+        --accent-strong: #2b4d3d;
+        --title: #22342b;
+        --muted: #69756d;
+        --label: #4f6a5b;
+        --pill: #ffffff;
+        --pill-text: #22342b;
+        --number-text: #ffffff;
+      }
+      [data-theme='dark'] {
+        --bg: #111714;
+        --panel-browser: #17211c;
+        --panel-server: #1a1e1b;
+        --panel-border: #26322b;
+        --card: #1f2924;
+        --card-border: #2c3a32;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 26px -14px rgba(0, 0, 0, 0.7);
+        --chip: #26382e;
+        --accent: #7fbf9c;
+        --accent-strong: #9fd3b6;
+        --title: #e9f0eb;
+        --muted: #9aa79f;
+        --label: #8fb5a0;
+        --pill: #1c2621;
+        --pill-text: #e1ebe4;
+        --number-text: #0f1a14;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        font-family: 'DM Sans', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .canvas {
+        position: relative;
+        width: 800px;
+        padding: 32px;
+        background: var(--bg);
+      }
+      .panel {
+        position: relative;
+        border-radius: 22px;
+        border: 1px solid var(--panel-border);
+        padding: 52px 24px 24px;
+      }
+      .panel.browser {
+        background: var(--panel-browser);
+      }
+      .panel.server {
+        background: var(--panel-server);
+        margin-top: 152px;
+      }
+      .panel-label {
+        position: absolute;
+        top: 20px;
+        left: 26px;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--label);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .row.single {
+        grid-template-columns: 340px;
+        justify-content: center;
+      }
+      .row + .row {
+        margin-top: 88px;
+      }
+      .card {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 18px 20px;
+        border-radius: 15px;
+        background: var(--card);
+        border: 1px solid var(--card-border);
+        box-shadow: var(--shadow);
+      }
+      .chip {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 13px;
+        background: var(--chip);
+        color: var(--accent);
+      }
+      .chip svg {
+        width: 24px;
+        height: 24px;
+      }
+      .title {
+        font-family: Manrope, 'DM Sans', sans-serif;
+        font-weight: 700;
+        font-size: 19px;
+        letter-spacing: -0.01em;
+        color: var(--title);
+      }
+      .subtitle {
+        margin-top: 3px;
+        font-size: 15px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      svg.wires {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .pill {
+        position: absolute;
+        z-index: 2;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 6px 14px 6px 6px;
+        border-radius: 999px;
+        background: var(--pill);
+        border: 1.5px solid var(--accent);
+        color: var(--pill-text);
+        font-size: 15px;
+        font-weight: 500;
+        white-space: nowrap;
+        transform: translate(-50%, -50%);
+      }
+      .pill b {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--number-text);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .pill span {
+        color: var(--muted);
+        font-weight: 400;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas" id="canvas">
+      <section class="panel browser">
+        <div class="panel-label">Browser · React + Three.js</div>
+        <div class="row">
+          <div class="card" id="owner">
+            <div class="chip">
+              <!-- lucide: box -->
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+                />
+                <path d="m3.3 7 8.7 5 8.7-5" />
+                <path d="M12 22V12" />
+              </svg>
+            </div>
+            <div>
+              <div class="title">Owner workspace</div>
+              <div class="subtitle">rhino3dm WASM reads the .3dm</div>
+            </div>
+          </div>
+          <div class="card" id="client">
+            <div class="chip">
+              <!-- lucide: eye -->
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"
+                />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </div>
+            <div>
+              <div class="title">Client viewer</div>
+              <div class="subtitle">Loads GLB, manifest, images</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel server">
+        <div class="panel-label">Server</div>
+        <div class="row single">
+          <div class="card" id="api">
+            <div class="chip">
+              <!-- lucide: server -->
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+                <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+                <line x1="6" x2="6.01" y1="6" y2="6" />
+                <line x1="6" x2="6.01" y1="18" y2="18" />
+              </svg>
+            </div>
+            <div>
+              <div class="title">Fastify API</div>
+              <div class="subtitle">Sign-in, uploads, link checks</div>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="card" id="db">
+            <div class="chip">
+              <!-- lucide: database -->
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <ellipse cx="12" cy="5" rx="9" ry="3" />
+                <path d="M3 5V19A9 3 0 0 0 21 19V5" />
+                <path d="M3 12A9 3 0 0 0 21 12" />
+              </svg>
+            </div>
+            <div>
+              <div class="title">PostgreSQL</div>
+              <div class="subtitle">Projects, revisions, links</div>
+            </div>
+          </div>
+          <div class="card" id="files">
+            <div class="chip">
+              <!-- lucide: folder-open -->
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+                />
+              </svg>
+            </div>
+            <div>
+              <div class="title">Asset folder</div>
+              <div class="subtitle">Models and renderings</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <svg class="wires" id="wires" aria-hidden="true">
+        <defs>
+          <marker
+            id="head"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="13"
+            markerHeight="13"
+            markerUnits="userSpaceOnUse"
+            orient="auto"
+          >
+            <path
+              d="M1 1.5 8.5 5 1 8.5Z"
+              fill="var(--accent)"
+              stroke="var(--accent)"
+              stroke-width="1"
+              stroke-linejoin="round"
+            />
+          </marker>
+        </defs>
+      </svg>
+      <div class="pill" id="pill-publish">
+        <b>1</b>Publish <span>GLB, manifest, renderings</span>
+      </div>
+      <div class="pill" id="pill-share"><b>2</b>Open link <span>with share token</span></div>
+    </div>
+
+    <script>
+      // Theme from ?theme=dark, so one source renders both images.
+      if (new URLSearchParams(location.search).get('theme') === 'dark')
+        document.documentElement.dataset.theme = 'dark';
+
+      // Draw the connectors from the laid-out card positions, so arrows always meet the cards.
+      function draw() {
+        const canvas = document.getElementById('canvas').getBoundingClientRect();
+        const box = (id) => {
+          const r = document.getElementById(id).getBoundingClientRect();
+          return {
+            left: r.left - canvas.left,
+            top: r.top - canvas.top,
+            width: r.width,
+            height: r.height,
+          };
+        };
+        const owner = box('owner'),
+          client = box('client'),
+          api = box('api'),
+          db = box('db'),
+          files = box('files');
+        const svg = document.getElementById('wires');
+        const gap = 4; // space between the arrow tip and the card
+        const curve = (x1, y1, x2, y2) => {
+          const bend = (y2 - y1) * 0.55;
+          return { x1, y1, x2, y2: y2 - gap, c1: [x1, y1 + bend], c2: [x2, y2 - gap - bend] };
+        };
+        const point = (c, t) => {
+          const u = 1 - t;
+          return [
+            u * u * u * c.x1 + 3 * u * u * t * c.c1[0] + 3 * u * t * t * c.c2[0] + t * t * t * c.x2,
+            u * u * u * c.y1 + 3 * u * u * t * c.c1[1] + 3 * u * t * t * c.c2[1] + t * t * t * c.y2,
+          ];
+        };
+        const add = (c) => {
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', `M${c.x1} ${c.y1} C${c.c1} ${c.c2} ${c.x2} ${c.y2}`);
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', 'var(--accent)');
+          path.setAttribute('stroke-width', '2.5');
+          path.setAttribute('stroke-linecap', 'round');
+          path.setAttribute('marker-end', 'url(#head)');
+          svg.appendChild(path);
+        };
+        const bottom = (b, f = 0.5) => [b.left + b.width * f, b.top + b.height];
+        const top = (b, f = 0.5) => [b.left + b.width * f, b.top];
+        const publish = curve(...bottom(owner), ...top(api, 0.28));
+        const share = curve(...bottom(client), ...top(api, 0.72));
+        add(publish);
+        add(share);
+        add(curve(...bottom(api, 0.28), ...top(db)));
+        add(curve(...bottom(api, 0.72), ...top(files)));
+        const place = (id, c, t) => {
+          const [x, y] = point(c, t);
+          Object.assign(document.getElementById(id).style, { left: `${x}px`, top: `${y}px` });
+        };
+        place('pill-publish', publish, 0.3);
+        place('pill-share', share, 0.3);
+        document.body.dataset.ready = 'true';
+      }
+      document.fonts.ready.then(draw);
+    </script>
+  </body>
+</html>
