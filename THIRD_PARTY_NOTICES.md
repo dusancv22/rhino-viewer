@@ -26,6 +26,10 @@ Rhino Viewer is MIT licensed (see [LICENSE](LICENSE)). It ships or serves the fo
 
 Development-only tools (TypeScript, Vite, Vitest, Playwright, Prettier, tsx and type packages) are not shipped in the production image. `npm prune --omit=dev` removes them during the Docker build.
 
+## Documentation images
+
+The architecture diagram (`docs/diagrams/architecture.html` and its renders `docs/images/architecture-light.png` and `architecture-dark.png`) contains five [Lucide](https://lucide.dev) icons (box, eye, server, database, folder-open), pasted as inline SVG. Lucide is licensed under the ISC license, copyright Lucide Icons and Contributors. The diagram uses the DM Sans and Manrope fonts listed above.
+
 ## Container images
 
 The production Docker setup (`Dockerfile`, `compose.yaml`) uses the official `node:24-bookworm-slim` and `postgres:17.11-alpine` images, pinned by digest. The local development database (`compose.dev.yaml`) uses `postgres:17.11-alpine` by tag. Each image carries its own licenses.

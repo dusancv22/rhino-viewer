@@ -50,17 +50,10 @@ The owner's browser does the Rhino work. It reads the `.3dm` file with `rhino3dm
 
 The Fastify API stores the files in a private asset folder and the project, revision and link records in PostgreSQL. A share link carries a random token in the URL fragment. The client's browser sends that token with every request, and the API checks that the link is active and that each file belongs to that revision. Clients load only the GLB, the manifest and the images; they never download the Rhino runtime or the original file.
 
-```mermaid
-flowchart LR
-    subgraph browser["Browser: React + Three.js"]
-        owner["Owner workspace<br/>rhino3dm WASM reads the .3dm file"]
-        client["Client viewer<br/>loads GLB, manifest and images"]
-    end
-    owner -- "publish: GLB, manifest, renderings" --> api["Fastify API"]
-    client -- "share token" --> api
-    api --> db[("PostgreSQL<br/>projects, revisions, links")]
-    api --> files[("Asset folder<br/>models and renderings")]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.png">
+  <img src="docs/images/architecture-light.png" alt="Architecture: in the browser, the owner workspace reads the .3dm file with rhino3dm and publishes a GLB, a manifest and renderings to the Fastify API, which keeps records in PostgreSQL and files in an asset folder. The client viewer opens the link and loads the proposal from the API with its share token." width="100%">
+</picture>
 
 More detail: [docs/PLAN.md](docs/PLAN.md) (architecture and milestones), [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) (what imports correctly) and [DEPLOYMENT.md](DEPLOYMENT.md) (security and self-hosting).
 
