@@ -1,0 +1,52 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 5190
+      APP_ORIGIN: ${APP_ORIGIN:?Set the public HTTPS origin}
+      # Coolify also parses this file with its build-only environment. Secrets
+      # are runtime-only; PostgreSQL and the app validate them at startup.
+      DATABASE_URL: postgresql://rhino_viewer:${POSTGRES_PASSWORD:-}@postgres:5432/rhino_viewer
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      OWNER_EMAIL: ${OWNER_EMAIL:?Set the initial owner email}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+      STORAGE_PATH: /data/assets
+    expose:
+      - '5190'
+    volumes:
+      - proposal_assets:/data/assets
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:5190/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+  postgres:
+    image: postgres:17.11-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rhino_viewer
+      POSTGRES_DB: rhino_viewer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - proposal_database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rhino_viewer -d rhino_viewer']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+volumes:
+  proposal_assets:
+  proposal_database:

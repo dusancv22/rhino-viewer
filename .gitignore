@@ -1,0 +1,45 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private models and runtime assets
+*.3dm
+*.3ds
+*.3dmbak
+/data/
+/uploads/
+/storage/
+/renderings/
+/exports/
+/backups/
+/samples/private/
+
+# Local tooling and OS files
+.codex/
+.agents/
+.claude/settings.local.json
+.mcp.json
+.venv/
+venv/
+*.zip
+.DS_Store
+Thumbs.db
+*.log
+
+# Generated local runtime and test artifacts
+/public/rhino/
+/.npm-cache/
+/test-results/
+/playwright-report/
+/tests/generated/
+/artifacts/

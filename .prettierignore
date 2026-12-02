@@ -1,0 +1,8 @@
+node_modules/
+dist/
+public/rhino/
+test-results/
+playwright-report/
+tests/generated/
+artifacts/
+package-lock.json
