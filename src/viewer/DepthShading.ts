@@ -7,13 +7,36 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { isViewerEdge } from './FeatureEdges';
 
-// Only opaque surfaces contribute to contact shading. In Materials mode, glass
-// must not turn into a solid wall in the depth/normal buffer.
+/**
+ * Whether a visible mesh is left out of the contact-shading depth/normal pass.
+ *
+ * Only opaque surfaces contribute. In Materials mode, glass must not turn into a
+ * solid wall in the depth/normal buffer. Screen-space line meshes (the viewer's
+ * feature edges) are skipped too: the pass draws them with its override normal
+ * material, which cannot expand their instanced segments, so each one would add
+ * its template quad (about 2 x 3 model units at the parent's origin) as an
+ * invisible occluder that casts dark patches onto nearby surfaces.
+ *
+ * @param object A visible mesh in the scene.
+ * @returns `true` if the mesh must be hidden while contact shading is computed.
+ */
+export function excludedFromContactShading(object: Mesh): boolean {
+  if (object instanceof LineSegments2 || isViewerEdge(object)) return true;
+  const materials = Array.isArray(object.material) ? object.material : [object.material];
+  return materials.some(
+    (material) =>
+      (material.transparent && material.opacity < 1) ||
+      ('transmission' in material && Number(material.transmission) > 0),
+  );
+}
+
 class OpaqueGTAOPass extends GTAOPass {
   override render(
     renderer: WebGLRenderer,
@@ -24,16 +47,7 @@ class OpaqueGTAOPass extends GTAOPass {
   ) {
     const hidden: Mesh[] = [];
     this.scene.traverseVisible((object) => {
-      if (!(object instanceof Mesh)) return;
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      if (
-        materials.some(
-          (material) =>
-            (material.transparent && material.opacity < 1) ||
-            ('transmission' in material && Number(material.transmission) > 0),
-        )
-      )
-        hidden.push(object);
+      if (object instanceof Mesh && excludedFromContactShading(object)) hidden.push(object);
     });
     for (const mesh of hidden) mesh.visible = false;
     const shadowAutoUpdate = renderer.shadowMap.autoUpdate;
